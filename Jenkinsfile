@@ -132,6 +132,11 @@ spec:
                             sh '''
                                 set -eu
 
+                                set -eu
+                                grep -F "harbor.local" /etc/hosts
+                                getent hosts harbor.local
+                                curl -kI --connect-timeout 5 https://harbor.local
+
                                 if ! command -v curl >/dev/null 2>&1; then
                                     echo '当前构建镜像没有安装 curl，无法执行代理预检'
                                     exit 1
@@ -239,12 +244,6 @@ spec:
         always {
             script {
                 container('golang') {
-                    
-                    sh '''
-                        grep -F "harbor.local" /etc/hosts
-                        getent hosts harbor.local
-                        curl -kI --connect-timeout 5 https://harbor.local
-                    '''
                     
                     def endEpoch = sh(
                         script: 'date +%s',
