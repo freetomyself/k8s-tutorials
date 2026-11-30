@@ -239,6 +239,13 @@ spec:
         always {
             script {
                 container('golang') {
+                    
+                    sh '''
+                        grep -F "harbor.local" /etc/hosts
+                        getent hosts harbor.local
+                        curl -kI --connect-timeout 5 https://harbor.local
+                    '''
+                    
                     def endEpoch = sh(
                         script: 'date +%s',
                         returnStdout: true
