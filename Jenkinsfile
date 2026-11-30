@@ -5,6 +5,10 @@ pipeline {
 apiVersion: v1
 kind: Pod
 spec:
+  hostAliases:
+    - ip: "192.168.1.211"
+      hostnames:
+        - "habor.local"
   containers:
     - name: golang
       image: "${params.BUILD_IMAGE?.trim() ?: 'golang:1.16-buster'}"
