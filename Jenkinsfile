@@ -346,31 +346,44 @@ spec:
 
                                 test -n "$PROJECT_VERSION"
 
-                                export no_proxy="${no_proxy:+$no_proxy,}harbor.local,192.168.1.211"
-                                export NO_PROXY="${NO_PROXY:+$NO_PROXY,}harbor.local,192.168.1.211"
+                                proxy_exclusions="${NO_PROXY-}"
+                                if [ -n "$proxy_exclusions" ]; then
+                                    proxy_exclusions="${proxy_exclusions},"
+                                fi
+                                export NO_PROXY="${proxy_exclusions}harbor.local,192.168.1.211"
+
+                                proxy_exclusions="${no_proxy-}"
+                                if [ -n "$proxy_exclusions" ]; then
+                                    proxy_exclusions="${proxy_exclusions},"
+                                fi
+                                export no_proxy="${proxy_exclusions}harbor.local,192.168.1.211"
 
                                 export DOCKER_CONFIG=/tmp/harbor-docker-config
                                 mkdir -p "$DOCKER_CONFIG"
+                                trap 'rm -rf "$DOCKER_CONFIG" /tmp/buildkitd.toml' EXIT
 
                                 auth="$(printf '%s:%s' "$HARBOR_USER" "$HARBOR_PASSWORD" | base64 | tr -d '\\n')"
-                                printf '{"auths":{"harbor.local":{"auth":"%s"}}}\\n' "$auth" > "$DOCKER_CONFIG/config.json"
+                                printf '{"auths":{"harbor.local":{"auth":"%s"}}}\\n' "$auth" \
+                                    > "$DOCKER_CONFIG/config.json"
 
-                                cat > /tmp/buildkitd.toml <<'EOF'
-        [registry."harbor.local"]
-          ca = ["/etc/buildkit/certs/harbor-ca.crt"]
-        EOF
+                                printf '%s\\n' \
+                                    '[registry."harbor.local"]' \
+                                    '  ca = ["/etc/buildkit/certs/harbor-ca.crt"]' \
+                                    > /tmp/buildkitd.toml
                                 export BUILDKITD_CONFIG=/tmp/buildkitd.toml
 
                                 image="harbor.local/k8s-tutorials/hello-helm:${PROJECT_VERSION}"
-                                echo "推送镜像：$image"
+                                echo "BuildKit version: $(buildctl --version)"
+                                echo "开始构建并推送镜像：$image"
 
                                 buildctl-daemonless.sh build \
+                                    --progress=plain \
                                     --frontend dockerfile.v0 \
                                     --local context=. \
                                     --local dockerfile=. \
                                     --output "type=image,name=$image,push=true"
 
-                                rm -rf "$DOCKER_CONFIG" /tmp/buildkitd.toml
+                                echo "镜像推送完成：$image"
                             '''
                         }
                     }
