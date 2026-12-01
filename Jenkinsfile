@@ -322,15 +322,6 @@ spec:
             }
         }
 
-        stage('归档构建产物') {
-            steps {
-                archiveArtifacts(
-                    artifacts: "${env.GO_SOURCE_DIR}/${env.GO_BINARY_NAME}",
-                    fingerprint: true
-                )
-            }
-        }
-
         stage('构建并推送镜像') {
             steps {
                 container('buildkit') {
@@ -386,6 +377,8 @@ spec:
                 }
             }
         }
+
+    }
 
     post {
         always {
