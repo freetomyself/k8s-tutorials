@@ -85,7 +85,7 @@ spec:
 
         booleanParam(
             name: 'USE_PROXY',
-            defaultValue: false,
+            defaultValue: true,
             description: '选中后，流水线步骤使用代理'
         )
 
