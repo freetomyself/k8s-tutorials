@@ -219,6 +219,33 @@ spec:
             }
         }
         
+        stage('验证 Harbor 机器人账户') {
+            steps {
+                container('golang') {
+                    withCredentials([usernamePassword(
+                        credentialsId: 'harbor-robot',
+                        usernameVariable: 'HARBOR_USER',
+                        passwordVariable: 'HARBOR_PASSWORD'
+                    )]) {
+                        sh '''
+                            set +x
+                            set -eu
+
+                            http_code="$(curl --noproxy '*' --silent --show-error \
+                                --user "$HARBOR_USER:$HARBOR_PASSWORD" \
+                                --output /dev/null --write-out '%{http_code}' \
+                                --get 'https://harbor.local/service/token' \
+                                --data-urlencode 'service=harbor-registry' \
+                                --data-urlencode 'scope=repository:k8s-tutorials/hello-helm:pull,push')"
+
+                            echo "Harbor token endpoint HTTP $http_code"
+                            [ "$http_code" = "200" ]
+                        '''
+                    }
+                }
+            }
+        }
+        
         stage('检出所选版本') {
             steps {
                 checkout scmGit(
