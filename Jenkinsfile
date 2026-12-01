@@ -9,11 +9,22 @@ spec:
     - ip: "192.168.1.211"
       hostnames:
         - "harbor.local"
+        
   containers:
     - name: golang
       image: "${params.BUILD_IMAGE?.trim() ?: 'golang:1.16-buster'}"
       command: ["cat"]
       tty: true
+      volumeMounts
+        - name: harbor-ingress-ca
+          mountPath: /usr/local/share/ca-certificates/harbor-ca.crt
+          subPath: ca.crt
+          readOnly: true
+   volumes:
+    # 保留已有的 workspace-volume 定义
+     - name: harbor-ingress-ca
+       secret:
+         secretName: harbor-ingress-ca
 """
         }
     }
@@ -188,6 +199,22 @@ spec:
                            curl -kI --connect-timeout 5 https://harbor.local
                         '''
                    } 
+                }
+            }
+        }
+        
+        stage('验证 Harbor TLS') {
+            steps {
+                container('golang') {
+                    sh '''
+                        set -eu
+                        update-ca-certificates
+                        curl --noproxy '*' --silent --show-error --head \
+                            --connect-timeout 5 --max-time 15 \
+                            --output /dev/null \
+                            --write-out 'HTTP %{http_code}\\n' \
+                            https://harbor.local/
+                    '''
                 }
             }
         }
