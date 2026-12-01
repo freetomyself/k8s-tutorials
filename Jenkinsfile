@@ -123,24 +123,9 @@ spec:
                 }
             }
         }
-        stage('代理出网预检') {
-            steps {
-                script {
-                   container('golang') {
-                       sh '''
-                           set -eu
 
-                           grep -F "harbor.local" /etc/hosts
-                           getent hosts harbor.local
-                           curl -kI --connect-timeout 5 https://harbor.local
-                        '''
-                   } 
-                }
-            }
-        }
                 
-                                
-        
+                                 
         stage('代理出网预检') {
             steps {
                 script {
@@ -191,6 +176,22 @@ spec:
             }
         }
 
+        stage('检测仓库连通信') {
+            steps {
+                script {
+                   container('golang') {
+                       sh '''
+                           set -eu
+
+                           grep -F "harbor.local" /etc/hosts
+                           getent hosts harbor.local
+                           curl -kI --connect-timeout 5 https://harbor.local
+                        '''
+                   } 
+                }
+            }
+        }
+        
         stage('检出所选版本') {
             steps {
                 checkout scmGit(
