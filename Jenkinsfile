@@ -123,7 +123,24 @@ spec:
                 }
             }
         }
+        stage('代理出网预检') {
+            steps {
+                script {
+                   container('golang') {
+                       sh '''
+                           set -eu
 
+                           grep -F "harbor.local" /etc/hosts
+                           getent hosts harbor.local
+                           curl -kI --connect-timeout 5 https://harbor.local
+                        '''
+                   } 
+                }
+            }
+        }
+                
+                                
+        
         stage('代理出网预检') {
             steps {
                 script {
@@ -131,11 +148,6 @@ spec:
                         container('golang') {
                             sh '''
                                 set -eu
-
-                                set -eu
-                                grep -F "harbor.local" /etc/hosts
-                                getent hosts harbor.local
-                                curl -kI --connect-timeout 5 https://harbor.local
 
                                 if ! command -v curl >/dev/null 2>&1; then
                                     echo '当前构建镜像没有安装 curl，无法执行代理预检'
