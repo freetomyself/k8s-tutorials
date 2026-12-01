@@ -322,68 +322,68 @@ spec:
             }
         }
 
-stage('构建并推送镜像') {
-    steps {
-        container('buildkit') {
-            withCredentials([
-                usernamePassword(
-                    credentialsId: 'harbor-robot',
-                    usernameVariable: 'HARBOR_USER',
-                    passwordVariable: 'HARBOR_PASSWORD'
-                ),
-                usernamePassword(
-                    credentialsId: 'dhi-registry',
-                    usernameVariable: 'DHI_USER',
-                    passwordVariable: 'DHI_PASSWORD'
-                )
-            ]) {
-                dir(env.GO_SOURCE_DIR) {
-                    sh '''
-                        set +x
-                        set -eu
+        stage('构建并推送镜像') {
+            steps {
+                container('buildkit') {
+                    withCredentials([
+                        usernamePassword(
+                            credentialsId: 'harbor-robot',
+                            usernameVariable: 'HARBOR_USER',
+                            passwordVariable: 'HARBOR_PASSWORD'
+                        ),
+                        usernamePassword(
+                            credentialsId: 'dhi-registry',
+                            usernameVariable: 'DHI_USER',
+                            passwordVariable: 'DHI_PASSWORD'
+                        )
+                    ]) {
+                        dir(env.GO_SOURCE_DIR) {
+                            sh '''
+                                set +x
+                                set -eu
 
-    if [ -z "${HTTPS_PROXY:-}" ] && [ -z "${https_proxy:-}" ]; then
-        echo 'BuildKit 容器没有 HTTPS 代理变量，请在参数构建时勾选 USE_PROXY'
-        exit 1
-    fi
-    echo 'BuildKit 容器已收到 HTTPS 代理变量'
+                                if [ -z "${HTTPS_PROXY:-}" ] && [ -z "${https_proxy:-}" ]; then
+                                    echo 'BuildKit 容器没有 HTTPS 代理变量，请在参数构建时勾选 USE_PROXY'
+                                    exit 1
+                                fi
+                                echo 'BuildKit 容器已收到 HTTPS 代理变量'
 
-                        test -n "$PROJECT_VERSION"
+                                test -n "$PROJECT_VERSION"
 
-                        export no_proxy="${no_proxy:+$no_proxy,}harbor.local,192.168.1.211"
-                        export NO_PROXY="${NO_PROXY:+$NO_PROXY,}harbor.local,192.168.1.211"
+                                export no_proxy="${no_proxy:+$no_proxy,}harbor.local,192.168.1.211"
+                                export NO_PROXY="${NO_PROXY:+$NO_PROXY,}harbor.local,192.168.1.211"
 
-                        export DOCKER_CONFIG="$(mktemp -d /tmp/buildkit-docker-config.XXXXXX)"
-                        trap 'rm -rf "$DOCKER_CONFIG" /tmp/buildkitd.toml' 0
+                                export DOCKER_CONFIG="$(mktemp -d /tmp/buildkit-docker-config.XXXXXX)"
+                                trap 'rm -rf "$DOCKER_CONFIG" /tmp/buildkitd.toml' 0
 
-                        harbor_auth="$(printf '%s:%s' "$HARBOR_USER" "$HARBOR_PASSWORD" | base64 | tr -d '\\n')"
-                        dhi_auth="$(printf '%s:%s' "$DHI_USER" "$DHI_PASSWORD" | base64 | tr -d '\\n')"
+                                harbor_auth="$(printf '%s:%s' "$HARBOR_USER" "$HARBOR_PASSWORD" | base64 | tr -d '\\n')"
+                                dhi_auth="$(printf '%s:%s' "$DHI_USER" "$DHI_PASSWORD" | base64 | tr -d '\\n')"
 
-                        printf '{"auths":{"harbor.local":{"auth":"%s"},"dhi.io":{"auth":"%s"}}}\\n' \
-                            "$harbor_auth" "$dhi_auth" \
-                            > "$DOCKER_CONFIG/config.json"
+                                printf '{"auths":{"harbor.local":{"auth":"%s"},"dhi.io":{"auth":"%s"}}}\\n' \
+                                    "$harbor_auth" "$dhi_auth" \
+                                    > "$DOCKER_CONFIG/config.json"
 
-                        printf '%s\\n' \
-                            '[registry."harbor.local"]' \
-                            '  ca = ["/etc/buildkit/certs/harbor-ca.crt"]' \
-                            > /tmp/buildkitd.toml
-                        export BUILDKITD_CONFIG=/tmp/buildkitd.toml
+                                printf '%s\\n' \
+                                    '[registry."harbor.local"]' \
+                                    '  ca = ["/etc/buildkit/certs/harbor-ca.crt"]' \
+                                    > /tmp/buildkitd.toml
+                                export BUILDKITD_CONFIG=/tmp/buildkitd.toml
 
-                        image="harbor.local/k8s-tutorials/hello-helm:${PROJECT_VERSION}"
-                        echo "开始构建并推送镜像：$image"
+                                image="harbor.local/k8s-tutorials/hello-helm:${PROJECT_VERSION}"
+                                echo "开始构建并推送镜像：$image"
 
-                        buildctl-daemonless.sh build \
-                            --registry-auth-tlscontext host=harbor.local,insecure=false,ca=/etc/buildkit/certs/harbor-ca.crt \
-                            --frontend dockerfile.v0 \
-                            --local context=. \
-                            --local dockerfile=. \
-                            --output "type=image,name=$image,push=true"
-                    '''
+                                buildctl-daemonless.sh build \
+                                    --registry-auth-tlscontext host=harbor.local,insecure=false,ca=/etc/buildkit/certs/harbor-ca.crt \
+                                    --frontend dockerfile.v0 \
+                                    --local context=. \
+                                    --local dockerfile=. \
+                                    --output "type=image,name=$image,push=true"
+                            '''
+                        }
+                    }
                 }
             }
         }
-    }
-}
 
     }
 
