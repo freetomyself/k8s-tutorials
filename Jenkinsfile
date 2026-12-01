@@ -15,7 +15,7 @@ spec:
       image: "${params.BUILD_IMAGE?.trim() ?: 'golang:1.16-buster'}"
       command: ["cat"]
       tty: true
-      volumeMounts
+      volumeMounts:
         - name: harbor-ingress-ca
           mountPath: /usr/local/share/ca-certificates/harbor-ca.crt
           subPath: ca.crt
