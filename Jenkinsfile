@@ -20,11 +20,11 @@ spec:
           mountPath: /usr/local/share/ca-certificates/harbor-ca.crt
           subPath: ca.crt
           readOnly: true
-   volumes:
+  volumes:
     # 保留已有的 workspace-volume 定义
-     - name: harbor-ingress-ca
-       secret:
-         secretName: harbor-ingress-ca
+    - name: harbor-ingress-ca
+      secret:
+        secretName: harbor-ingress-ca
 """
         }
     }
