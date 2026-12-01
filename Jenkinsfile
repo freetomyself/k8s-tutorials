@@ -20,11 +20,36 @@ spec:
           mountPath: /usr/local/share/ca-certificates/harbor-ca.crt
           subPath: ca.crt
           readOnly: true
+    - name: buildkit
+      image: moby/buildkit:v0.35.1-rootless
+      command: ["sh", "-c", "cat"]
+      tty: true
+      env:
+        - name: BUILDKITD_FLAGS
+          value: "--oci-worker-no-process-sandbox"
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: Unconfined
+        appArmorProfile:
+          type: Unconfined
+      volumeMounts:
+        - name: workspace-volume
+          mountPath: /home/jenkins/agent
+        - name: harbor-ingress-ca
+          mountPath: /etc/buildkit/certs/harbor-ca.crt
+          subPath: ca.crt
+          readOnly: true
+        - name: buildkit-state
+          mountPath: /home/user/.local/share/buildkit
   volumes:
     # 保留已有的 workspace-volume 定义
     - name: harbor-ingress-ca
       secret:
         secretName: harbor-ingress-ca
+    - name: buildkit-state
+      emptyDir: {}
 """
         }
     }
@@ -245,7 +270,7 @@ spec:
                 }
             }
         }
-        
+
         stage('检出所选版本') {
             steps {
                 checkout scmGit(
@@ -305,6 +330,54 @@ spec:
                 )
             }
         }
+
+        stage('构建并推送镜像') {
+            steps {
+                container('buildkit') {
+                    withCredentials([usernamePassword(
+                        credentialsId: 'harbor-robot',
+                        usernameVariable: 'HARBOR_USER',
+                        passwordVariable: 'HARBOR_PASSWORD'
+                    )]) {
+                        dir(env.GO_SOURCE_DIR) {
+                            sh '''
+                                set +x
+                                set -eu
+
+                                test -n "$PROJECT_VERSION"
+
+                                export no_proxy="${no_proxy:+$no_proxy,}harbor.local,192.168.1.211"
+                                export NO_PROXY="${NO_PROXY:+$NO_PROXY,}harbor.local,192.168.1.211"
+
+                                export DOCKER_CONFIG=/tmp/harbor-docker-config
+                                mkdir -p "$DOCKER_CONFIG"
+
+                                auth="$(printf '%s:%s' "$HARBOR_USER" "$HARBOR_PASSWORD" | base64 | tr -d '\\n')"
+                                printf '{"auths":{"harbor.local":{"auth":"%s"}}}\\n' "$auth" > "$DOCKER_CONFIG/config.json"
+
+                                cat > /tmp/buildkitd.toml <<'EOF'
+        [registry."harbor.local"]
+          ca = ["/etc/buildkit/certs/harbor-ca.crt"]
+        EOF
+                                export BUILDKITD_CONFIG=/tmp/buildkitd.toml
+
+                                image="harbor.local/k8s-tutorials/hello-helm:${PROJECT_VERSION}"
+                                echo "推送镜像：$image"
+
+                                buildctl-daemonless.sh build \
+                                    --frontend dockerfile.v0 \
+                                    --local context=. \
+                                    --local dockerfile=. \
+                                    --output "type=image,name=$image,push=true"
+
+                                rm -rf "$DOCKER_CONFIG" /tmp/buildkitd.toml
+                            '''
+                        }
+                    }
+                }
+            }
+        }
+
     }
 
     post {
