@@ -373,6 +373,7 @@ stage('构建并推送镜像') {
                         echo "开始构建并推送镜像：$image"
 
                         buildctl-daemonless.sh build \
+                            --registry-auth-tlscontext host=harbor.local,insecure=false,ca=/etc/buildkit/certs/harbor-ca.crt \
                             --frontend dockerfile.v0 \
                             --local context=. \
                             --local dockerfile=. \
