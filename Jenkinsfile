@@ -342,6 +342,12 @@ stage('构建并推送镜像') {
                         set +x
                         set -eu
 
+                        if [ -z "${HTTPS_PROXY:-}" ] && [ -z "${https_proxy:-}" ]; then
+                            echo 'BuildKit 容器没有 HTTPS 代理变量，请勾选 USE_PROXY'
+                            exit 1
+                        fi
+                        echo 'BuildKit 容器已收到 HTTPS 代理变量'
+
                         test -n "$PROJECT_VERSION"
 
                         export no_proxy="${no_proxy:+$no_proxy,}harbor.local,192.168.1.211"
